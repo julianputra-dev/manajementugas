@@ -1,0 +1,39 @@
+# Dependensi Node.js
+node_modules/
+
+# Hasil build / kompilasi
+dist/
+build/
+
+# Environment variables (jangan pernah commit file .env)
+.env
+backend/.env
+frontend/.env
+.env.local
+.env.*.local
+
+# File log
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Coverage dan cache pengujian
+coverage/
+.nyc_output/
+
+# File sistem & editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# File internal lokal yang tidak diunggah ke GitHub
+agents.md
+AGENTS.md
+supabase_init.sql
+cookies.txt
+PANDUAN_BEDAH_KODE.md
+
+

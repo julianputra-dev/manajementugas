@@ -1,0 +1,112 @@
+// Skema Prisma ORM untuk Supabase PostgreSQL (Task & Activity Tracker)
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  // Transaction Pooler Supabase (?pgbouncer=true) untuk query runtime
+  url       = env("DATABASE_URL")
+  // Direct / Session Connection Supabase untuk menjalankan migrasi skema
+  directUrl = env("DIRECT_URL")
+}
+
+// Enum status pengerjaan tugas
+enum TaskStatus {
+  TODO
+  IN_PROGRESS
+  DONE
+}
+
+// Enum tingkat prioritas tugas
+enum TaskPriority {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+// Enum jenis aktivitas yang dicatat pada riwayat tugas
+enum TaskLogAction {
+  CREATED
+  STATUS_CHANGED
+}
+
+// Model pengguna aplikasi (autentikasi dikelola langsung oleh backend Express)
+model User {
+  id           String   @id @default(uuid()) @db.Uuid
+  name         String
+  email        String   @unique
+  passwordHash String   @map("password_hash")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  categories Category[]
+  tasks      Task[]
+  taskLogs   TaskLog[]
+
+  @@map("users")
+}
+
+// Model kategori kustom milik masing-masing pengguna
+model Category {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  name      String
+  color     String?
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  user  User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tasks Task[]
+
+  // Mencegah duplikasi nama kategori untuk pengguna yang sama
+  @@unique([userId, name])
+  @@index([userId])
+  @@map("categories")
+}
+
+// Model tugas utama milik pengguna
+model Task {
+  id          String       @id @default(uuid()) @db.Uuid
+  userId      String       @map("user_id") @db.Uuid
+  categoryId  String?      @map("category_id") @db.Uuid
+  title       String
+  description String?
+  status      TaskStatus   @default(TODO)
+  priority    TaskPriority @default(MEDIUM)
+  dueDate     DateTime?    @map("due_date")
+  createdAt   DateTime     @default(now()) @map("created_at")
+  updatedAt   DateTime     @updatedAt @map("updated_at")
+
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  // Jika kategori dihapus, tugas tetap tersimpan dengan categoryId menjadi null
+  category Category? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  logs     TaskLog[]
+
+  // Indeks komposit untuk mempercepat filter dan pengurutan per pengguna
+  @@index([userId, status])
+  @@index([userId, priority])
+  @@index([userId, categoryId])
+  @@index([userId, dueDate])
+  @@map("tasks")
+}
+
+// Model riwayat perubahan aktivitas tugas (activity log)
+model TaskLog {
+  id             String        @id @default(uuid()) @db.Uuid
+  taskId         String        @map("task_id") @db.Uuid
+  userId         String        @map("user_id") @db.Uuid
+  action         TaskLogAction
+  previousStatus TaskStatus?   @map("previous_status")
+  newStatus      TaskStatus    @map("new_status")
+  createdAt      DateTime      @default(now()) @map("created_at")
+
+  // Riwayat otomatis ikut terhapus jika tugas atau user induknya dihapus
+  task Task @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // Indeks untuk mengambil urutan riwayat terbaru per tugas secara efisien
+  @@index([taskId, createdAt(sort: Desc)])
+  @@map("task_logs")
+}

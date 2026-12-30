@@ -1,0 +1,11 @@
+node_modules
+dist
+.env
+.env.*
+!.env.example
+cookies.txt
+*.log
+coverage
+prisma/supabase_init.sql
+tests
+.git
